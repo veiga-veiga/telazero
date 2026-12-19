@@ -165,3 +165,19 @@
 - Instalação reportou 13 vulnerabilidades nas dependências (12 moderadas, 1 alta). Não foi executado `npm audit fix`.
 - Repositório Git inicializado em `main`, remote oficial configurado e commit inicial local criado. Nenhum push executado. A auditoria do staging confirmou ausência de segredos/credenciais, perfis, logs, `.env`, `dist/`, `node_modules/` e arquivos extras de agente.
 - Limites: suíte automatizada não substitui validação entre PCs, captura WASAPI real ou instalação física; vulnerabilidades relatadas pelo npm permanecem para revisão.
+
+## Etapa 17 — TelaZero 1.3.0 · 19/12/2026
+
+- Electron 45.7.0, electron-builder 26.18.0 e electron-updater 6.8.11. O build local usa --publish never. Provedor GitHub veiga-veiga/telazero confirmado em resources/app-update.yml.
+- NSIS consulta ao carregar a janela principal, baixa sob demanda e instala na saída ou ao reiniciar. O portátil consulta releases/latest e só abre releases HTTPS oficiais. Desenvolvimento sem consulta. IPC restrito ao documento principal, notas como texto, feedback manual em Configurações e falhas de consulta automática silenciosas.
+- npm.cmd test aprovou 77/77, sem pulos. Os arquivos anteriores passaram isoladamente em 65/65 (histórico indicava 66). Apenas a expectativa de versão mudou. Mais 12 testes simulam atualização e falhas.
+- Override de semver 7.8.6 para electron-updater. npm.cmd audit --omit=dev sem achados. Árvore completa com 12 moderados e 1 alto.
+- npm.cmd run dist:win concluído para x64 sem assinatura. SHA-512 e tamanho do instalador conferidos com latest.yml. Na publicação manual, usar tag v1.3.0 e conferir os nomes TelaZero-Setup-1.3.0.exe e TelaZero-Setup-1.3.0.exe.blockmap no Release, junto de latest.yml e do portátil. Nenhum push ou publicação nesta etapa.
+- WASAPI em app.asar.unpacked idêntico ao binário original. Sem validação de instalação física, atualização real entre releases ou streaming entre PCs.
+
+Artefatos locais em dist, bytes e SHA-256
+- TelaZero 1.3.0.exe — 110931895 — 7EEE7E817F5F712559253FFAFA7C4E45BA889E09F5A3FB5D62ADE0FB31190852
+- TelaZero Setup 1.3.0.exe — 121916918 — EEAE8D8EFF433E7DEAF3D7255D8C5F84604E770D44B7095ACB2584BEDFC4398D
+- TelaZero Setup 1.3.0.exe.blockmap — 128231 — 0BF6612A5CCFF36AEB3C76C373F17C3B7AECF141C658E74534C8AB3DF16B487A
+- latest.yml — 345 — 66C87F541E876276BD407AEF6E6966D116C0D60F700866830C702AD1382F9709
+- wasapi-loopback.exe — 169984 — 1CAF145E8A7A9851FC34B31D7628319B84E0C16A3137861B32239DD7055201DD

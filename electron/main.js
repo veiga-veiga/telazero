@@ -180,6 +180,35 @@ function writeLogLine(entry) {
   }
 }
 
+let updater;
+function registerUpdater() {
+  const index = require('node:url').pathToFileURL(path.join(PROJECT_ROOT, 'renderer', 'index.html')).href;
+  updater = require('./updater').createUpdater({
+    app, shell,
+    notify: status => {
+      const contents = mainWindow?.webContents;
+      if (contents && !contents.isDestroyed() && contents.getURL() === index) {
+        contents.send('updater:status', status);
+      }
+    }
+  });
+  const actions = {
+    check: () => updater.check(true),
+    download: updater.download,
+    install: updater.install,
+    'open-release': updater.openRelease
+  };
+  for (const [name, action] of Object.entries(actions)) {
+    ipcMain.handle('updater:' + name, event => {
+      if (event.sender !== mainWindow?.webContents || !event.senderFrame ||
+          event.senderFrame !== event.sender.mainFrame || event.senderFrame.url !== index) {
+        throw new Error('Origem inválida.');
+      }
+      return action();
+    });
+  }
+}
+
 function createMainWindow() {
   const profile = identityStore.getProfile();
   const isCompact = profile.layoutMode === 'compact';
@@ -205,6 +234,13 @@ function createMainWindow() {
   syncTray(identityStore.getProfile().minimizeToTray);
   mainWindow.on('minimize', hideToTray);
   mainWindow.on('close', hideToTray);
+  mainWindow.webContents.on('did-finish-load', () => {
+    const contents = mainWindow?.webContents;
+    if (contents?.getURL() !== require('node:url').pathToFileURL(path.join(PROJECT_ROOT, 'renderer', 'index.html')).href) return;
+    const state = updater.snapshot();
+    if (state.phase === 'idle') void updater.check();
+    else contents.send('updater:status', state);
+  });
   mainWindow.loadFile(path.join(PROJECT_ROOT, 'renderer', 'index.html'));
 
   mainWindow.webContents.on('render-process-gone', (_e, details) => {
@@ -732,6 +768,7 @@ app.whenReady().then(() => {
 
   setupMediaHandlers();
   registerIpcHandlers();
+  registerUpdater();
   createMainWindow();
 
   app.on('activate', () => {

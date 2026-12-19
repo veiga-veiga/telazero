@@ -63,3 +63,15 @@ contextBridge.exposeInMainWorld('ninjaAPI', {
   getAppMeta: () => ipcRenderer.invoke('util:meta'),
   relaunchApp: () => ipcRenderer.invoke('util:relaunch')
 });
+
+contextBridge.exposeInMainWorld('updates', {
+  check: () => ipcRenderer.invoke('updater:check'),
+  download: () => ipcRenderer.invoke('updater:download'),
+  install: () => ipcRenderer.invoke('updater:install'),
+  openRelease: () => ipcRenderer.invoke('updater:open-release'),
+  onStatus: callback => {
+    const listener = (_, status) => callback(status);
+    ipcRenderer.on('updater:status', listener);
+    return () => ipcRenderer.removeListener('updater:status', listener);
+  }
+});

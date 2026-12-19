@@ -1443,3 +1443,24 @@ body.layout-compact .win-btn {
 #pipControls.folded { width: auto; aspect-ratio: auto; }
 #pipControls.folded #pipToggle { position: static; }
 #pipControls.folded #pipSwap { display: none; }
+
+#updateBanner {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 90;
+  width: min(320px, calc(100vw - 24px));
+  padding: 14px;
+  background: var(--bg-card);
+  border: 1px solid #6366f1;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px #0006;
+  font-size: 13px;
+  -webkit-app-region: no-drag;
+}
+#updateBanner:not([hidden]) { display: grid; gap: 10px; }
+#updateBanner [hidden] { display: none; }
+#updateProgress { width: 100%; accent-color: #818cf8; }
+#releaseNotes summary { cursor: pointer; color: var(--text-secondary); }
+#releaseNotes div { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20vh; overflow: auto; }
+#updateFeedback { display: block; color: var(--text-secondary); }
