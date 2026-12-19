@@ -36,7 +36,7 @@ jobs:
         run: npm.cmd ci
 
       - name: Run tests
-        run: npm.cmd test
+        run: node --test --test-concurrency=1 tests/*.test.js tests/*.test.mjs
 
       - name: Build Windows packages
         run: npm.cmd run dist:win -- --publish never
