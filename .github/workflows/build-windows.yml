@@ -1,0 +1,54 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    paths:
+      - 'electron/**'
+      - 'renderer/**'
+      - 'native/**'
+      - 'server/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm.cmd ci
+
+      - name: Run tests
+        run: npm.cmd test
+
+      - name: Build Windows packages
+        run: npm.cmd run dist:win -- --publish never
+
+      # SignPath integration will be added after approval.
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: telazero-windows-build
+          if-no-files-found: error
+          path: |
+            dist/TelaZero Setup *.exe
+            dist/TelaZero Setup *.exe.blockmap
+            dist/latest.yml
+            dist/TelaZero *.exe

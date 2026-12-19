@@ -181,3 +181,10 @@ Artefatos locais em dist, bytes e SHA-256
 - TelaZero Setup 1.3.0.exe.blockmap — 128231 — 0BF6612A5CCFF36AEB3C76C373F17C3B7AECF141C658E74534C8AB3DF16B487A
 - latest.yml — 345 — 66C87F541E876276BD407AEF6E6966D116C0D60F700866830C702AD1382F9709
 - wasapi-loopback.exe — 169984 — 1CAF145E8A7A9851FC34B31D7628319B84E0C16A3137861B32239DD7055201DD
+
+## Etapa 18 — GitHub Actions e preparação de privacidade SignPath (19/12/2026)
+
+- Criados `.github/workflows/build-windows.yml` com execução manual, tags `v*` e pull requests de arquivos relevantes; runner Windows, Node.js 22 com cache npm, permissões `contents: read`, instalação/testes/build e upload dos artefatos. Integração SignPath aguardando aprovação; nenhum segredo ou assinatura configurado.
+- Criado `PRIVACY.md` em português e resumo em inglês, descrevendo telemetria diagnóstica opcional, `sessionTag`, exclusões, consentimento, controles, exportação local, servidor e contato.
+- README atualizado com Download, Privacidade e referência ao workflow e à desinstalação padrão do Windows.
+- YAML validado localmente com `js-yaml`; job e permissão mínima conferidos. Revisão do status não encontrou segredos, `dist/`, `node_modules/`, logs ou arquivos de agente entre os arquivos versionados. Nenhum teste funcional ou build local foi executado.
