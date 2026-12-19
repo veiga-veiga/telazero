@@ -234,15 +234,11 @@ export class WebRTCManager extends EventTarget {
       captureSystemLoopback: useElectronLoopback
     });
 
-    // Suporte nativo a monitores 16:9 e Ultrawide 21:9 (ex: 2560x1080 em 1080p sem reduzir para 1920x810)
-    const ultrawideMaxWidth = Math.round(preset.height * 2.5);
-    const nativeRate = { ideal: preset.frameRate, max: preset.frameRate };
-    const captureFps = this.cfrEnabled ? computeCaptureFpsConstraints(preset.frameRate) : nativeRate;
+    // WGC captura na resolução nativa. O sender limita resolução e FPS de saída.
+    const captureFps = computeCaptureFpsConstraints(preset.frameRate);
 
     const displayStream = await navigator.mediaDevices.getDisplayMedia({
       video: {
-        width: { max: ultrawideMaxWidth },
-        height: { ideal: preset.height, max: preset.height },
         frameRate: { ideal: captureFps.ideal, max: captureFps.max }
       },
       audio: useElectronLoopback ? {
@@ -264,7 +260,7 @@ export class WebRTCManager extends EventTarget {
       // 1) Tenta min=120 / ideal=144 em 60 FPS (ou 60/75 em 30 FPS) para eliminar perda por batimento
       // 2) Fallback automático para min=60 (ou 30) em monitores de 60 Hz
       // 3) Fallback apenas ideal/max
-      const fpsTiers = !this.cfrEnabled ? [nativeRate] : [
+      const fpsTiers = [
         { min: captureFps.boostMin, ideal: captureFps.ideal, max: captureFps.max },
         { min: captureFps.min, ideal: captureFps.ideal, max: captureFps.max },
         { ideal: captureFps.ideal, max: captureFps.max }
@@ -272,8 +268,6 @@ export class WebRTCManager extends EventTarget {
       for (const fr of fpsTiers) {
         try {
           await rawVideoTrack.applyConstraints({
-            width: { max: ultrawideMaxWidth },
-            height: { ideal: preset.height, max: preset.height },
             frameRate: fr
           });
           break;
@@ -289,9 +283,6 @@ export class WebRTCManager extends EventTarget {
         this.cfrPacer = new CfrFramePacer(rawVideoTrack, preset.frameRate);
         outputVideoTrack = this.cfrPacer.start();
         cfrMode = this.cfrPacer.mode;
-        if (cfrMode === 'native') {
-          await rawVideoTrack.applyConstraints({ frameRate: nativeRate });
-        }
       }
 
       // Aplica contentHint do perfil ativo: 'motion' (Jogo/Híbrido) ou 'detail' (Texto/Desktop)
@@ -312,7 +303,12 @@ export class WebRTCManager extends EventTarget {
           pid: wasapiPid,
           processName: wasapiProcessName
         });
-        if (!res.ok) throw Object.assign(new Error(res.message || 'Captura WASAPI cancelada.'), { code: res.reason });
+        if (!res.ok && res.reason === 'invalid_pid') {
+          systemAudioEnabled = false;
+          this.audioMixer.setSystemAudioEnabled(false);
+          audioWarning = 'WASAPI sem processo válido. Transmissão iniciada sem áudio do sistema.';
+          this.diagnostics?.recordEvent('warn', 'WASAPI_VIDEO_FALLBACK', { audioMode, errorCode: res.reason });
+        } else if (!res.ok) throw Object.assign(new Error(res.message || 'Captura WASAPI cancelada.'), { code: res.reason });
       } else if (audioMode === 'virtual-device' && virtualDeviceId) {
         await this.audioMixer.attachVirtualAudioDevice(virtualDeviceId);
       }
@@ -353,7 +349,7 @@ export class WebRTCManager extends EventTarget {
       captureSettings: rawVideoTrack?.getSettings ? rawVideoTrack.getSettings() : {}
     });
 
-    return { stream: this.composedBroadcastStream, audioWarning, cfrMode };
+    return { stream: this.composedBroadcastStream, audioWarning, cfrMode, systemAudioEnabled };
   }
 
   setActiveStreamId(streamId) {
@@ -1347,12 +1343,13 @@ export { QUALITY_PRESETS };
 export async function configureVideoSender(sender, preset, profile, source = sender.track) {
   const params = sender.getParameters();
   if (!params.encodings?.length) params.encodings = [{}];
+  const { width, height } = source?.getSettings?.() ?? {};
+  const scale = Math.max(1, (width || 0) / preset.width, (height || 0) / preset.height);
   for (const encoding of params.encodings) {
     encoding.maxBitrate = preset.maxBitrateBps;
     encoding.maxFramerate = computeSenderMaxFramerate(preset.frameRate);
-    encoding.scaleResolutionDownBy = 1;
+    encoding.scaleResolutionDownBy = scale;
   }
-  const { width, height } = source?.getSettings?.() ?? {};
   const ultrawide = height > 0 && width > 2 * height;
   params.degradationPreference = ultrawide && profile.id === 'gaming'
     ? 'balanced' : profile.degradationPreference;

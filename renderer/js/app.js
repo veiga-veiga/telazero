@@ -861,7 +861,7 @@ async function confirmAndStartBroadcast() {
     await window.ninjaAPI.updateProfile({
       audioPrefs: { quality, streamProfile, preferredCodec, cfrEnabled, audioMode, micLocked, systemAudioEnabled: sysAudioOn }
     });
-    const { audioWarning } = await rtc.startLocalBroadcast({
+    const { audioWarning, systemAudioEnabled } = await rtc.startLocalBroadcast({
       sourceId: state.selectedSourceId,
       quality,
       streamProfile,
@@ -876,6 +876,7 @@ async function confirmAndStartBroadcast() {
       micLocked
     });
 
+    state.systemAudioEnabled = systemAudioEnabled;
     if (audioWarning) showToast(audioWarning, 'warn');
 
     const sent = signaling.send({
@@ -885,7 +886,7 @@ async function confirmAndStartBroadcast() {
       sourceLabel: state.selectedSourceName,
       quality,
       audioMode,
-      hasSystemAudio: sysAudioOn,
+      hasSystemAudio: systemAudioEnabled,
       hasMic: micEnabled,
       micLocked
     });

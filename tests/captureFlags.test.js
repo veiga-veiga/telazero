@@ -8,9 +8,9 @@ const path = require('node:path');
 const { IdentityStore } = require('../electron/identityStore');
 const { createSignalingServer } = require('../server/index');
 
-test('TelaZero 1.3.0 usa Electron 45.7+ e empacota wasapi-loopback.exe fora do asar', () => {
+test('TelaZero 1.3.1 usa Electron 45.7+ e empacota wasapi-loopback.exe fora do asar', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.3.0');
+  assert.equal(pkg.version, '1.3.1');
   assert.equal(pkg.name, 'telazero');
   assert.equal(pkg.build.productName, 'TelaZero');
   assert.equal(pkg.build.appId, 'com.telazero.desktop');

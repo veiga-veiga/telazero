@@ -80,8 +80,8 @@ test('Matriz Resolução × FPS (Opção A) suporta 15, 30 e 60 FPS e migra 120 
 
   assert.equal(resolveQualityPreset('1080p30').maxBitrateBps, 7_000_000);
   assert.equal(resolveQualityPreset('1080p60').maxBitrateBps, 8_000_000);
-  assert.equal(resolveQualityPreset('1440p60').maxBitrateBps, 16_000_000);
-  assert.equal(resolveQualityPreset('2160p60').maxBitrateBps, 22_000_000);
+  assert.equal(resolveQualityPreset('1440p60').maxBitrateBps, 10_000_000);
+  assert.equal(resolveQualityPreset('2160p60').maxBitrateBps, 12_000_000);
 });
 
 test('Perfis de Transmissão (Jogo / Híbrido / Texto) aplicam contentHint, degradationPreference e ajuste de bitrate', () => {

@@ -63,12 +63,11 @@ function mockCapture(rows, source = 'Win32_Process') {
 const root = { name: 'Discord.exe', pid: 222, parentPid: 19 };
 const exclude = { mode: 'exclude', pid: 222, processName: 'Discord.exe' };
 
-test('C05: tasklist, múltiplas raízes e PID obsoleto impedem captura de exclusão', async () => {
+test('C05: tasklist, múltiplas raízes e alvo ausente impedem captura de exclusão', async () => {
   for (const [rows, source, reason] of [
     [[root], 'tasklist', 'unverified_root'],
     [[root, { ...root, pid: 333 }], 'Win32_Process', 'unverified_root'],
-    [[], 'Win32_Process', 'unverified_root'],
-    [[{ ...root, pid: 444 }], 'Win32_Process', 'stale_pid']
+    [[], 'Win32_Process', 'invalid_pid']
   ]) {
     const helper = mockCapture(rows, source);
     helper.spawn = () => assert.fail('Não deveria iniciar captura');
@@ -134,4 +133,26 @@ test('I08: erro de captura desfaz a transmissão antes de anunciar a live', asyn
   await context.confirmAndStartBroadcast();
   assert.deepEqual(calls, ['stop', 'BROADCAST_START_FAILED']);
   assert.equal(context.el.btnStartBroadcastConfirm.disabled, false);
+});
+
+for (const mode of ['include', 'exclude']) test('WASAPI ' + mode + ' resolve novamente após invalid_pid', async () => {
+  const helper = mockCapture([]);
+  let reads = 0;
+  helper.listRunningApps = async () => ({
+    source: 'Win32_Process', callApps: resolveRootProcessGroups([{ ...root, pid: 400 + ++reads }])
+  });
+  const pids = [];
+  helper.spawn = (_, args) => {
+    pids.push(args[1]);
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(), stderr: new EventEmitter(), kill() {}
+    });
+    setImmediate(() => child.stderr.emit('data', reads === 1 ? 'PID invalido.\n' :
+      '[wasapi-loopback] Capturando (' + mode + ' PID 402) em 48kHz stereo Float32...\n'));
+    return child;
+  };
+  const result = await helper.startLoopback({ ...exclude, mode, pid: 0 });
+  assert.equal(result.rootPid, 402);
+  assert.deepEqual(pids, ['401', '402']);
+  helper.stopLoopback();
 });

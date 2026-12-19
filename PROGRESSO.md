@@ -188,3 +188,19 @@ Artefatos locais em dist, bytes e SHA-256
 - Criado `PRIVACY.md` em português e resumo em inglês, descrevendo telemetria diagnóstica opcional, `sessionTag`, exclusões, consentimento, controles, exportação local, servidor e contato.
 - README atualizado com Download, Privacidade e referência ao workflow e à desinstalação padrão do Windows.
 - YAML validado localmente com `js-yaml`; job e permissão mínima conferidos. Revisão do status não encontrou segredos, `dist/`, `node_modules/`, logs ou arquivos de agente entre os arquivos versionados. Nenhum teste funcional ou build local foi executado.
+
+## Etapa 19 — TelaZero v1.3.1 (19/12/2026)
+
+- Sincronização da main até 1a572fc. Captura WGC por getDisplayMedia e applyConstraints sem redimensionamento pelo preset, com teto de 240 Hz inclusive sem CFR e no fallback nativo. Sender limitado a 15/30/60 FPS e CFR opcional no FPS do preset. Escala calculada pela maior razão entre dimensões da track e do alvo, com mínimo 1, ao configurar cada sender e trocar perfil.
+- Tetos Jogo/Texto de 10/8,5 Mbps em 1440p e 12/10 Mbps em 2160p. Em 1080p15 Jogo, 3,8 Mbps. Mínimo e início do SDP ajustados.
+- WASAPI include/exclude consulta a raiz verificada pelo nome a cada início e repete uma vez em invalid_pid. Se persistir, mantém vídeo e configuração do microfone, desativa áudio do sistema e avisa na interface e no diagnóstico. Árvore ambígua continua bloqueada.
+- Node v24.22.3, node --test --test-concurrency=1 tests/*.test.js tests/*.test.mjs, 82/82 passaram. npm.cmd run dist:win concluído em Windows x64, sem assinatura. latest.yml 1.3.1 com path TelaZero-Setup-1.3.1.exe, tamanho e SHA-512 conferidos. Sem push ou tag.
+- Testes simulados. Falta medir FPS, carga, jitter, perdas e Hot-Swap em PCs reais, validar áudio físico e executar os pacotes. Captura nativa pode aumentar o consumo de GPU e memória.
+
+Artefatos em dist/ — bytes e SHA-256
+
+- TelaZero Setup 1.3.1.exe — 121917157 — eb25545cfc405749ffca10932ea724b1f90c1edcb367970986b286768626a5cc
+- TelaZero Setup 1.3.1.exe.blockmap — 128151 — e230dcd551852a176380f6c702ba4a6acb9a8d20fd6f2352110cc6360ad86c4f
+- latest.yml — 345 — 27e44b940725412746cd2b114ec9ecf67555a7a7fd4bedc47b88a1983b80b1e6
+- TelaZero 1.3.1.exe — 110936686 — f807a23f63afa17b52d150cb0b3d0c9b4ac5aef734ecfb752b352349b0647737
+- win-unpacked/resources/app.asar.unpacked/native/wasapi-loopback/bin/wasapi-loopback.exe — 169984 — 1caf145e8a7a9851fc34b31d7628319b84e0c16a3137861b32239dd7055201dd

@@ -5,7 +5,7 @@
  *     • gaming  (🎮 Jogo):     contentHint='motion', degradationPreference='maintain-framerate'
  *     • hybrid  (⚖️ Híbrido):  contentHint='motion', degradationPreference='maintain-resolution'
  *     • text    (📄 Texto/PC): contentHint='detail', degradationPreference='maintain-resolution'
- * - Bitrates gamers calibrados para GPU H.264 NVENC (ex.: 8 Mbps em 1080p60, 7 Mbps em 1080p30, 16 Mbps em 1440p60)
+ * - Bitrates gamers calibrados para GPU H.264 NVENC (ex.: 8 Mbps em 1080p60, 7 Mbps em 1080p30, 10 Mbps em 1440p60)
  * - Priorização dupla de codecs GPU (setCodecPreferences + reordenação direta da linha m=video no SDP)
  * - SDP Bitrate Boost (`x-google-min/start/max-bitrate` + `b=AS:`) exclusivamente na seção `m=video`.
  */
@@ -56,7 +56,7 @@ export function resolveStreamProfile(profileId = 'gaming') {
 export const QUALITY_PRESETS = Object.freeze({
   '720p15': {
     resolution: '720p', width: 1280, height: 720, frameRate: 15,
-    minBitrateKbps: 1000, startBitrateKbps: 1800, maxBitrateKbps: 2800, maxBitrateBps: 2_800_000
+    minBitrateKbps: 1000, startBitrateKbps: 1800, maxBitrateKbps: 3000, maxBitrateBps: 3_000_000
   },
   '720p30': {
     resolution: '720p', width: 1280, height: 720, frameRate: 30,
@@ -68,7 +68,7 @@ export const QUALITY_PRESETS = Object.freeze({
   },
   '1080p15': {
     resolution: '1080p', width: 1920, height: 1080, frameRate: 15,
-    minBitrateKbps: 1800, startBitrateKbps: 3000, maxBitrateKbps: 4500, maxBitrateBps: 4_500_000
+    minBitrateKbps: 1500, startBitrateKbps: 2600, maxBitrateKbps: 3800, maxBitrateBps: 3_800_000
   },
   '1080p30': {
     resolution: '1080p', width: 1920, height: 1080, frameRate: 30,
@@ -80,27 +80,27 @@ export const QUALITY_PRESETS = Object.freeze({
   },
   '1440p15': {
     resolution: '1440p', width: 2560, height: 1440, frameRate: 15,
-    minBitrateKbps: 3000, startBitrateKbps: 5000, maxBitrateKbps: 7500, maxBitrateBps: 7_500_000
+    minBitrateKbps: 2000, startBitrateKbps: 3500, maxBitrateKbps: 4750, maxBitrateBps: 4_750_000
   },
   '1440p30': {
     resolution: '1440p', width: 2560, height: 1440, frameRate: 30,
-    minBitrateKbps: 5000, startBitrateKbps: 8500, maxBitrateKbps: 12000, maxBitrateBps: 12_000_000
+    minBitrateKbps: 3500, startBitrateKbps: 6000, maxBitrateKbps: 9000, maxBitrateBps: 9_000_000
   },
   '1440p60': {
     resolution: '1440p', width: 2560, height: 1440, frameRate: 60,
-    minBitrateKbps: 8000, startBitrateKbps: 12000, maxBitrateKbps: 16000, maxBitrateBps: 16_000_000
+    minBitrateKbps: 4000, startBitrateKbps: 7500, maxBitrateKbps: 10000, maxBitrateBps: 10_000_000
   },
   '2160p15': {
     resolution: '2160p', width: 3840, height: 2160, frameRate: 15,
-    minBitrateKbps: 5000, startBitrateKbps: 8000, maxBitrateKbps: 12000, maxBitrateBps: 12_000_000
+    minBitrateKbps: 2500, startBitrateKbps: 4000, maxBitrateKbps: 5700, maxBitrateBps: 5_700_000
   },
   '2160p30': {
     resolution: '2160p', width: 3840, height: 2160, frameRate: 30,
-    minBitrateKbps: 8000, startBitrateKbps: 12000, maxBitrateKbps: 16000, maxBitrateBps: 16_000_000
+    minBitrateKbps: 4000, startBitrateKbps: 7500, maxBitrateKbps: 11000, maxBitrateBps: 11_000_000
   },
   '2160p60': {
     resolution: '2160p', width: 3840, height: 2160, frameRate: 60,
-    minBitrateKbps: 11000, startBitrateKbps: 16000, maxBitrateKbps: 22000, maxBitrateBps: 22_000_000
+    minBitrateKbps: 5000, startBitrateKbps: 9000, maxBitrateKbps: 12000, maxBitrateBps: 12_000_000
   }
 });
 
@@ -134,7 +134,8 @@ export function resolveQualityPreset(qualityKey = '1080p60', overrideFps = null,
 
   const minBitrateKbps = Math.round(base.minBitrateKbps * mult);
   const startBitrateKbps = Math.round(base.startBitrateKbps * mult);
-  const maxBitrateKbps = Math.round(base.maxBitrateKbps * mult);
+  const textLimit = base.resolution === '2160p' && profile.id === 'text' ? 10000 : Infinity;
+  const maxBitrateKbps = Math.min(textLimit, Math.round(base.maxBitrateKbps * mult));
   return {
     ...base,
     minBitrateKbps,
@@ -398,14 +399,14 @@ export function computeCaptureFpsConstraints(targetFps) {
       min: 30,
       boostMin: 60, // Oversampling 2x para cravar 29–30 FPS reais
       ideal: 75,
-      max: 120
+      max: 240
     };
   }
   return {
     min: 15,
     boostMin: 30,
     ideal: 30,
-    max: 60
+    max: 240
   };
 }
 

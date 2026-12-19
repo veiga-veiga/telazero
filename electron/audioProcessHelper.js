@@ -207,10 +207,18 @@ class AudioProcessHelper {
    * - mode: 'include' -> captura áudio SOMENTE da árvore do PID alvo (ex: um jogo ou navegador)
    * Emite buffers PCM Float32 48kHz stereo via callback `onPcmChunk`.
    */
-  async startLoopback({ mode, pid, processName }, onPcmChunk, onStatus) {
+  async startLoopback({ mode, processName }, onPcmChunk, onStatus) {
     this.stopLoopback();
 
     const generation = this.generation;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await this._startAttempt({ mode, processName }, generation, onPcmChunk, onStatus);
+      if (generation !== this.generation) return { ok: false, reason: 'cancelled' };
+      if (result.reason !== 'invalid_pid' || attempt === 1) return result;
+    }
+  }
+
+  async _startAttempt({ mode, processName }, generation, onPcmChunk, onStatus) {
     const fail = (state, message, errorCode) => {
       const status = { ok: false, state, reason: state, mode, message, errorCode };
       onStatus?.(status);
@@ -219,22 +227,19 @@ class AudioProcessHelper {
     if (!this.isNativeHelperAvailable()) {
       return fail('missing_helper', 'Helper WASAPI indisponível.');
     }
-    const numericPid = Number(pid);
-    if (!Number.isSafeInteger(numericPid) || numericPid <= 0 || !['exclude','include'].includes(mode)) {
-      return fail('invalid_pid', 'Selecione um processo válido para o WASAPI.');
+    if (!['exclude', 'include'].includes(mode)) return fail('invalid_mode', 'Modo WASAPI inválido.');
+    const apps = await this.listRunningApps();
+    if (generation !== this.generation) return { ok: false, reason: 'cancelled' };
+    const name = String(processName || '').toLowerCase();
+    const target = [...(apps.callApps || []), ...(apps.otherApps || [])]
+      .find(item => item.name.toLowerCase() === name);
+    if (!target) return fail('invalid_pid', 'Processo WASAPI ausente ou sem seleção.');
+    if (apps.source !== 'Win32_Process' || !target.verifiedRoot) {
+      return fail('unverified_root', 'Não foi possível confirmar uma única árvore do aplicativo. Atualize a lista de processos.');
     }
-    if (mode === 'exclude' || processName) {
-      const apps = await this.listRunningApps();
-      if (generation !== this.generation) return { ok: false, reason: 'cancelled' };
-      const name = String(processName || '').toLowerCase();
-      const target = [...(apps.callApps || []), ...(apps.otherApps || [])]
-        .find(item => item.name.toLowerCase() === name);
-      if (mode === 'exclude' && (apps.source !== 'Win32_Process' || !target?.verifiedRoot)) {
-        return fail('unverified_root', 'Não foi possível confirmar uma única árvore do aplicativo. Atualize a lista de processos.');
-      }
-      if (!target || target.rootPid !== numericPid) {
-        return fail('stale_pid', 'O aplicativo mudou ou foi fechado. Atualize a lista e selecione-o novamente.');
-      }
+    const numericPid = target.rootPid;
+    if (!Number.isSafeInteger(numericPid) || numericPid <= 0) {
+      return fail('invalid_pid', 'PID raiz inválido.');
     }
     let child;
     try {
@@ -285,13 +290,14 @@ class AudioProcessHelper {
         buffer = lines.pop();
         for (const line of lines) {
           if (!line.trim()) continue;
+          if (!ready && /invalid_pid|PID inv[aá]lido/i.test(line)) return finish('invalid_pid');
           if (line.trim() !== marker || ready) {
             return finish('helper_error', line.match(/0x[\da-f]{8}/i)?.[0]);
           }
           ready = true;
           clearTimeout(timer);
           onStatus?.({ ok: true, state: 'running', mode, rootPid: numericPid, processName });
-          resolve({ ok: true });
+          resolve({ ok: true, rootPid: numericPid });
         }
         if (buffer.length > 4096) finish('helper_error');
       });
