@@ -39,7 +39,7 @@ jobs:
         run: node --test --test-concurrency=1 tests/*.test.js tests/*.test.mjs
 
       - name: Build Windows packages
-        run: npm.cmd run dist:win -- --publish never
+        run: npm.cmd run dist:win
 
       # SignPath integration will be added after approval.
       - name: Upload build artifacts
