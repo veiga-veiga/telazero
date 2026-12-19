@@ -127,6 +127,7 @@ export class WebRTCManager extends EventTarget {
       const { fromUserId, streamId, sdp, slot = 'a' } = e.detail;
       if (fromUserId !== this.watchingBroadcasterId || (streamId && this.watchingStreamId && streamId !== this.watchingStreamId)) return;
       if (slot !== this.activeSlot && slot !== this.standbySlot) return;
+      this._clearWatchStartTimer();
       await this._handleIncomingOffer(fromUserId, streamId, sdp, slot);
     });
 
@@ -701,7 +702,48 @@ export class WebRTCManager extends EventTarget {
       slot: this.activeSlot
     });
 
+    this._watchRetryCount = 0;
+    this._startWatchTimeoutTimer();
     this._resetPreventiveTimer();
+  }
+
+  _clearWatchStartTimer() {
+    if (this._watchStartTimer) {
+      clearTimeout(this._watchStartTimer);
+      this._watchStartTimer = null;
+    }
+  }
+
+  _startWatchTimeoutTimer(timeoutMs = 10000) {
+    this._clearWatchStartTimer();
+    const generation = this.watchGeneration;
+    const broadcasterId = this.watchingBroadcasterId;
+    const streamId = this.watchingStreamId;
+    if (!broadcasterId) return;
+
+    this._watchStartTimer = setTimeout(() => {
+      this._watchStartTimer = null;
+      if (this.watchGeneration !== generation || this.watchingBroadcasterId !== broadcasterId) return;
+      if (this._watchRetryCount < 1) {
+        this._watchRetryCount++;
+        this.diagnostics?.recordEvent('warn', 'WATCH_TIMEOUT_RETRY', { attempt: this._watchRetryCount, broadcasterId });
+        this.signaling.send({
+          type: 'watch_request',
+          broadcasterId,
+          streamId,
+          slot: this.activeSlot
+        });
+        this._startWatchTimeoutTimer(timeoutMs);
+        return;
+      }
+      this.diagnostics?.recordEvent('error', 'WATCH_TIMEOUT_FAILED', { broadcasterId });
+      this.stopWatching(false);
+      this._emit('watch-ended', {
+        broadcasterId,
+        reason: 'BROADCASTER_TIMEOUT',
+        message: 'Transmissor nao respondeu ou saiu do ar.'
+      });
+    }, timeoutMs);
   }
 
   triggerSeamlessHotSwap(reason = 'MANUAL') {
@@ -1091,6 +1133,8 @@ export class WebRTCManager extends EventTarget {
 
   stopWatching(notifyServer = true) {
     this.watchGeneration++;
+    this._clearWatchStartTimer();
+    this._watchRetryCount = 0;
     clearTimeout(this.retireTimer);
     this.retireTimer = null;
     if (this.watchingBroadcasterId) this.diagnostics?.recordEvent('info', 'WATCH_ENDED');

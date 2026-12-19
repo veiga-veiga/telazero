@@ -299,8 +299,9 @@ export class DiagnosticsManager extends EventTarget {
   buildTextSummary(extraContext = {}) {
     const v = this.latestViewerStats;
     const b = this.latestBroadcasterStats;
+    const version = extraContext.appVersion || this.appVersion || 'desconhecida';
     const lines = [
-      '=== RELATÓRIO DE DIAGNÓSTICO TelaZero v1.3.0 ===',
+      `=== RELATÓRIO DE DIAGNÓSTICO TelaZero v${version} ===`,
       `Sessão iniciada: ${this.startedAt}`,
       `Usuário: ${extraContext.displayName || '?'} | Layout: ${extraContext.layoutMode || '?'}`,
       `Contadores: Freezes=${this.counters.freezeEvents}, Drops=${this.counters.framesDroppedSpikes}, Quedas FPS=${this.counters.fpsDrops}, Redução Res=${this.counters.resDownscales}, RTT Alto=${this.counters.highRttSpikes}, Perda Pacotes=${this.counters.packetLossSpikes}, JitterBuffer=${this.counters.jitterBufferSpikes}, Gargalo CPU=${this.counters.cpuThrottleEvents}, Gargalo Banda=${this.counters.bandwidthLimitEvents}, HotSwaps=${this.counters.hotSwapsSucceeded}/${this.counters.hotSwapsTriggered}, Erros JS=${this.counters.jsErrors}`

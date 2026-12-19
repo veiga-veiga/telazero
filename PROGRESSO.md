@@ -204,3 +204,12 @@ Artefatos em dist/ — bytes e SHA-256
 - latest.yml — 345 — 27e44b940725412746cd2b114ec9ecf67555a7a7fd4bedc47b88a1983b80b1e6
 - TelaZero 1.3.1.exe — 110936686 — f807a23f63afa17b52d150cb0b3d0c9b4ac5aef734ecfb752b352349b0647737
 - win-unpacked/resources/app.asar.unpacked/native/wasapi-loopback/bin/wasapi-loopback.exe — 169984 — 1caf145e8a7a9851fc34b31d7628319b84e0c16a3137861b32239dd7055201dd
+
+
+## Etapa 21 — TelaZero v1.3.2
+- **Heartbeat WebSocket:** intervalo reduzido de 25s para 15s em `renderer/js/signalingClient.js` (janela principal e popout) para manter `lastSeen` atualizado abaixo do timeout de 45s do servidor.
+- **Proteção anti-tela-preta (viewer):** timeout de 10s após `WATCH_STARTED` em `renderer/js/webrtcManager.js` com 1 tentativa automática de reenvio de `watch_request`; persistindo sem resposta, encerra a visualização e emite `watch-ended` (`BROADCASTER_TIMEOUT`) com mensagem clara ao usuário.
+- **Alívio de CPU_THROTTLE em 4K:** teto de captura WGC reduzido de 240 Hz para `Math.min(120, Math.max(60, safe * 2))` (máximo 120 Hz, `ideal: 120` para 60 FPS) em `renderer/js/sdpUtils.js`.
+- **Versão dinâmica:** removidas strings fixas `1.3.0` em `renderer/index.html` e `renderer/js/diagnostics.js`; valores populados via `getAppMeta().appVersion`.
+- **Auto-update periódico:** adicionados `startPeriodicChecks(30 * 60 * 1000)` e `stopPeriodicChecks()` em `electron/updater.js` (iniciado em `electron/main.js`) sem interromper nem sobrepor transmissões/visualizações ativas (`autoDownload = false`).
+- **Bump e testes:** `package.json` e `package-lock.json` atualizados para `1.3.2`; adicionada suíte `tests/v132.test.mjs` e atualizadas asserções em `tests/captureFlags.test.js`, `tests/sdpUtils.test.mjs` e `tests/stage19.test.mjs`.

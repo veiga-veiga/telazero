@@ -58,7 +58,7 @@ export class SignalingClient extends EventTarget {
 
       this.pingTimer = setInterval(() => {
         if (this.connected) this.send({ type: 'ping' });
-      }, 25000);
+      }, 15000);
     };
 
     socket.onmessage = (event) => {

@@ -105,7 +105,27 @@ function createUpdater({ app, shell, notify, portable = Boolean(process.env.PORT
     catch { send('available', { ...status, failed: true }); }
   }
 
-  return { check, download, install, openRelease, snapshot: () => status };
+  let periodicTimer = null;
+
+  function startPeriodicChecks(intervalMs = 30 * 60 * 1000) {
+    stopPeriodicChecks();
+    if (!enabled) return null;
+    periodicTimer = setInterval(() => {
+      if (['checking', 'downloading', 'ready', 'installing'].includes(status.phase)) return;
+      void check(false);
+    }, intervalMs);
+    if (typeof periodicTimer.unref === 'function') periodicTimer.unref();
+    return periodicTimer;
+  }
+
+  function stopPeriodicChecks() {
+    if (periodicTimer) {
+      clearInterval(periodicTimer);
+      periodicTimer = null;
+    }
+  }
+
+  return { check, download, install, openRelease, startPeriodicChecks, stopPeriodicChecks, snapshot: () => status };
 }
 
 module.exports = { createUpdater, newer, safeRelease };

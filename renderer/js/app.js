@@ -1776,6 +1776,14 @@ async function bootstrap() {
   bindUiEvents();
 
   const appMeta = await window.ninjaAPI.getAppMeta();
+  const appVersion = appMeta?.appVersion || '';
+  if (appVersion) {
+    state.appVersion = appVersion;
+    diagnostics.appVersion = appVersion;
+    document.querySelectorAll('[data-app-version]').forEach((el) => {
+      el.textContent = `TelaZero ${appVersion}`;
+    });
+  }
   state.activeCaptureEngine = appMeta?.captureEngine || 'wgc-v45';
   state.profile = await window.ninjaAPI.getProfile();
   // A janela pode abrir com 350 px antes da decisão do aviso inicial.

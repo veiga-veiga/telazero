@@ -386,27 +386,28 @@ export function selectPreferredVideoCodecs(codecs, preference = 'h264') {
  */
 export function computeCaptureFpsConstraints(targetFps) {
   const safe = Math.max(15, Math.min(60, Math.round(Number(targetFps) || 60)));
+  const maxCap = Math.min(120, Math.max(60, safe * 2));
   if (safe >= 55) {
     return {
       min: 60,
-      boostMin: 120, // Oversampling 2x comprovado em monitores 120/144/165/200/240 Hz
-      ideal: 144,
-      max: 240
+      boostMin: 120, // Oversampling 2x leve em monitores >= 120 Hz (teto 120 Hz para aliviar CPU em 4K)
+      ideal: 120,
+      max: maxCap
     };
   }
   if (safe >= 25) {
     return {
       min: 30,
       boostMin: 60, // Oversampling 2x para cravar 29–30 FPS reais
-      ideal: 75,
-      max: 240
+      ideal: 60,
+      max: maxCap
     };
   }
   return {
     min: 15,
     boostMin: 30,
     ideal: 30,
-    max: 240
+    max: maxCap
   };
 }
 

@@ -207,6 +207,7 @@ function registerUpdater() {
       return action();
     });
   }
+  updater.startPeriodicChecks(30 * 60 * 1000);
 }
 
 function createMainWindow() {

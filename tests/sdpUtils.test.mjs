@@ -106,13 +106,13 @@ test('computeCaptureFpsConstraints e computeSenderMaxFramerate separam oversampl
   const cap60 = computeCaptureFpsConstraints(60);
   assert.equal(cap60.min, 60);
   assert.equal(cap60.boostMin, 120, '60 FPS precisa oversampling >= 120 Hz no WGC para cravar 59–60 FPS sem batimento');
-  assert.ok(cap60.ideal >= 144, '60 FPS precisa ideal >= 144 Hz para pegar 100% dos quadros de vídeos 60 FPS');
-  assert.ok(cap60.max >= 200);
+  assert.ok(cap60.ideal >= 120, '60 FPS precisa ideal >= 120 Hz para pegar quadros sem batimento (teto 120 Hz)');
+  assert.ok(cap60.max <= 120);
 
   const cap30 = computeCaptureFpsConstraints(30);
   assert.equal(cap30.min, 30);
   assert.equal(cap30.boostMin, 60, '30 FPS precisa oversampling 2x (60 Hz) para cravar 29–30 FPS');
-  assert.ok(cap30.ideal >= 75);
+  assert.ok(cap30.ideal >= 60);
 
   assert.equal(computeSenderMaxFramerate(60), 60);
   assert.equal(computeSenderMaxFramerate(30), 30);

@@ -10,7 +10,7 @@ test('WGC e sender recalculam escala, FPS e bitrate por preset', async () => {
     [2160, '1080p60', 2, 60, 8], [2160, '1440p30', 1.5, 30, 9],
     [1080, '1080p15', 1, 15, 3.8], [1080, '2160p60', 1, 60, 12]
   ]) {
-    assert.equal(computeCaptureFpsConstraints(fps).max, 240);
+    assert.equal(computeCaptureFpsConstraints(fps).max, Math.min(120, Math.max(60, fps * 2)));
     await configureVideoSender(sender, resolveQualityPreset(key), resolveStreamProfile('gaming'),
       { getSettings: () => ({ width: height * 16 / 9, height }) });
     assert.deepEqual(params.encodings[0], {
@@ -36,11 +36,11 @@ test('tetos SDP e WebRTC para Jogo e Texto', () => {
 });
 
 test('invalid_pid mantém vídeo nativo e avisa sobre áudio desligado', async t => {
-  const video = { applyConstraints: async ({ frameRate }) => assert.equal(frameRate.max, 240) };
+  const video = { applyConstraints: async ({ frameRate }) => assert.equal(frameRate.max, 120) };
   globalThis.window = { ninjaAPI: { prepareDisplayCapture() {} } };
   globalThis.MediaStream = class { constructor(tracks) { this.tracks = tracks; } };
   navigator.mediaDevices = { getDisplayMedia: async opts => {
-    assert.equal(opts.video.frameRate.max, 240);
+    assert.equal(opts.video.frameRate.max, 120);
     assert.equal(opts.video.height, undefined);
     assert.equal(opts.video.width, undefined);
     assert.equal(opts.audio, false);
