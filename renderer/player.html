@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TelaZero Player</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+  <style>
+    body { background: #05070b; }
+    .popout-wrap {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .popout-drag {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 44px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(rgba(0,0,0,0.82), transparent);
+      -webkit-app-region: drag;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .popout-wrap:hover .popout-drag,
+    .popout-wrap:hover .popout-bottom,
+    .popout-wrap.connecting .popout-drag {
+      opacity: 1;
+    }
+    .popout-bottom {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      padding: 10px 14px;
+      background: linear-gradient(transparent, rgba(0,0,0,0.88));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .popout-wrap video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .no-drag { -webkit-app-region: no-drag; }
+  </style>
+</head>
+<body>
+  <div id="popoutWrap" class="popout-wrap connecting">
+    <div class="popout-drag">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="popoutLiveBadge" class="live-badge">AO VIVO</span>
+        <strong id="popoutTitle" style="font-size:13px;">Conectando...</strong>
+      </div>
+      <div class="window-controls no-drag">
+        <button id="btnPin" class="win-btn" title="Fixar janela sobre outros apps (Always on Top)">📌</button>
+        <button id="btnPopClose" class="win-btn close" title="Fechar janela">✕</button>
+      </div>
+    </div>
+
+    <video id="popoutVideo" autoplay playsinline></video>
+    <div id="popoutMsg" class="video-placeholder">
+      <h3 id="popoutMsgTitle">Conectando à transmissão...</h3>
+      <p id="popoutMsgSub">Estabelecendo WebRTC P2P Full HD somente-recebimento (seu microfone permanece fechado).</p>
+    </div>
+
+    <div class="popout-bottom">
+      <div class="player-controls-group">
+        <span id="popoutStats" class="telemetry-pill">WebRTC • --</span>
+      </div>
+      <div class="player-controls-group">
+        <button id="btnPopHotSwap" class="icon-btn" title="Atualizar conexão sem corte (Hot-Swap)">⚡</button>
+        <button id="btnPopMute" class="icon-btn" title="Silenciar">🔊</button>
+        <input id="popVolume" class="volume-slider" type="range" min="0" max="1" step="0.02" value="0.9" />
+        <button id="btnPopFull" class="icon-btn" title="Tela cheia">⛶</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/playerWindow.js"></script>
+</body>
+</html>

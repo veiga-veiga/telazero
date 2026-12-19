@@ -1,0 +1,56 @@
+{
+  "name": "telazero",
+  "version": "1.2.0",
+  "description": "TelaZero — Compartilhamento de tela e áudio entre amigos via WebRTC, com diagnóstico de desempenho e captura seletiva WASAPI.",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server/index.js",
+    "test": "node --test tests/*.test.js tests/*.test.mjs",
+    "test:demo": "node scripts/run-demo.js",
+    "build:audio-helper": "powershell -ExecutionPolicy Bypass -File native/wasapi-loopback/build-windows.ps1",
+    "dist:win": "electron-builder --win nsis portable"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.15.7"
+  },
+  "build": {
+    "appId": "com.telazero.desktop",
+    "productName": "TelaZero",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "server/**/*",
+      "native/wasapi-loopback/bin/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "license": "build/aviso-instalador.txt",
+      "allowToChangeInstallationDirectory": true
+    },
+    "asarUnpack": [
+      "native/wasapi-loopback/bin/**/*"
+    ]
+  },
+  "author": "veiga-veiga",
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/veiga-veiga/telazero",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/veiga-veiga/telazero.git"
+  }
+}

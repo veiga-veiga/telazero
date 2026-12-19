@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TelaZero</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body class="layout-sidebar">
+  <!-- Barra Superior Customizada -->
+  <header class="titlebar">
+    <div class="titlebar-brand">
+      <span class="brand-logo">T</span>
+      <span>TelaZero 1.2.0</span>
+      <span id="connPill" class="conn-pill disconnected" title="Status da conexão com o servidor de presença">
+        <span class="dot"></span>
+        <span id="connLabel">Conectando...</span>
+      </span>
+      <button id="hostTopPill" class="host-pill hidden" title="Este PC está rodando o servidor TelaZero (clique para ver endereços)">
+        HOST :8787
+      </button>
+    </div>
+
+    <div class="layout-switcher" title="Alternar estilo da interface">
+      <button class="layout-btn active" data-layout="sidebar">Barra Lateral</button>
+      <button class="layout-btn" data-layout="studio">Studio Pro</button>
+      <button class="layout-btn" data-layout="compact">Compacto</button>
+    </div>
+
+    <div class="window-controls">
+      <button id="btnDiagnosticsTop" class="win-btn" title="Diagnóstico e Relatório de Performance">📊</button>
+      <button id="btnSettingsTop" class="win-btn" title="Configurações de Servidor, Perfil e Auto-Recuperação">⚙</button>
+      <button id="btnMinimize" class="win-btn" title="Minimizar">—</button>
+      <button id="btnMaximize" class="win-btn" title="Maximizar">☐</button>
+      <button id="btnClose" class="win-btn close" title="Fechar">✕</button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!-- BARRA LATERAL (Modo 1 e Modo 3 Compacto) -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <button id="btnOpenAddFriend" class="btn btn-primary btn-block">+ Adicionar Amigo</button>
+        <button id="btnCompactBroadcast" class="btn btn-emerald btn-block hidden">Transmitir Agora</button>
+        <input id="friendSearchInput" class="search-input" type="text" placeholder="Buscar amigo..." />
+      </div>
+
+      <div class="friends-header">
+        <span>Amigos (<span id="friendsCountLabel">0</span>)</span>
+        <span id="liveCountLabel" style="color:#fca5a5"></span>
+      </div>
+
+      <div id="sidebarFriendsList" class="friends-list"></div>
+
+      <div class="self-card">
+        <div id="selfAvatar" class="avatar" style="background:#6366f1">
+          <span id="selfInitial">U</span>
+          <span id="selfStatusDot" class="status-dot online"></span>
+        </div>
+        <div class="self-info">
+          <div id="selfDisplayName" class="friend-name">Carregando...</div>
+          <div id="selfFriendCode" class="self-code" title="Clique para copiar seu código de amigo">ID: #----</div>
+        </div>
+        <button id="btnQuickMicLock" class="icon-btn locked" title="Microfone bloqueado (clique para alternar cadeado)">🔒</button>
+        <button id="btnOpenSettings" class="icon-btn" title="Configurações">⚙</button>
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL (Modo 1: Player Integrado / Modo 2: Studio Pro Grid) -->
+    <section class="main-stage">
+      <div class="stage-header">
+        <div class="stage-title">
+          <span id="stageStatusTitle">Nenhum amigo sendo assistido</span>
+          <span id="telemetryPill" class="telemetry-pill hidden">WebRTC • --</span>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="btnToggleTelemetryPanel" class="btn btn-ghost btn-sm" title="Mostrar/Ocultar painel de telemetria FPS (Capturado / Enviado / Decodificado)">📡 Telemetria</button>
+          <button id="btnStudioAddFriend" class="btn btn-ghost btn-sm hidden">+ Adicionar Amigo</button>
+          <button id="btnMainBroadcast" class="btn btn-emerald">Transmitir Tela</button>
+        </div>
+      </div>
+
+      <!-- Barra de controle quando VOCÊ está transmitindo -->
+      <div id="ownBroadcastBanner" class="broadcast-bar hidden" style="margin:12px 18px 0;">
+        <div class="broadcast-bar-left">
+          <span id="ownStreamModeBadge" class="live-badge">AO VIVO</span>
+          <div>
+            <div id="ownStreamSummary" style="font-weight:700; font-size:13.5px;">Transmitindo tela</div>
+            <div id="ownStreamViewers" style="font-size:12px; color:var(--text-secondary);">0 amigos assistindo</div>
+          </div>
+        </div>
+        <div class="broadcast-bar-actions">
+          <div class="live-profile-pills" title="Troque o perfil ao vivo sem cortar a transmissão">
+            <button type="button" class="live-profile-btn active" data-live-profile="gaming">🎮 Jogo</button>
+            <button type="button" class="live-profile-btn" data-live-profile="hybrid">⚖️ Híbrido</button>
+            <button type="button" class="live-profile-btn" data-live-profile="text">📄 Texto</button>
+          </div>
+          <button id="btnToggleLiveSysAudio" class="btn btn-ghost btn-sm" title="Ligar/Desligar áudio do sistema">🔊 Som PC: ON</button>
+          <button id="btnToggleLiveMicLock" class="btn btn-ghost btn-sm" title="Bloquear/Desbloquear microfone fisicamente">🔒 Mic Bloqueado</button>
+          <button id="btnEditLivePrivacy" class="btn btn-amber btn-sm">Alterar Permissões</button>
+          <button id="btnStopBroadcast" class="btn btn-danger btn-sm">Encerrar</button>
+        </div>
+      </div>
+
+      <!-- Conteúdo do Modo 1 (Barra Lateral + Player) -->
+      <div class="stage-content sidebar-stage-only">
+        <!-- Painel de Telemetria ao Vivo v4 (getStats separado por etapa do pipeline) -->
+        <div id="liveTelemetryPanel" class="live-telemetry-panel hidden">
+          <div class="tel-metric">
+            <span class="tel-label">FPS Capturado</span>
+            <strong id="telCapturedFps" class="tel-value">--</strong>
+            <span id="telCapturedSub" class="tel-sub">CFR 16.6ms</span>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">FPS Enviado</span>
+            <strong id="telSentFps" class="tel-value">--</strong>
+            <span id="telSentSub" class="tel-sub">Encoder GPU</span>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">FPS Decodificado</span>
+            <strong id="telDecodedFps" class="tel-value">--</strong>
+            <span id="telDecodedSub" class="tel-sub">Decoder GPU</span>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">Bitrate</span>
+            <strong id="telBitrate" class="tel-value">--</strong>
+            <span id="telBitrateSub" class="tel-sub">kbps</span>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">packetsLost</span>
+            <strong id="telPacketsLost" class="tel-value">0</strong>
+            <span id="telPacketsLostSub" class="tel-sub">+0/s • 0%</span>
+          </div>
+          <div class="tel-verdict-wrap">
+            <span id="telBottleneckBadge" class="tel-verdict ok">—</span>
+          </div>
+        </div>
+
+        <div id="videoFrame" class="video-frame">
+          <video id="remoteVideo" autoplay playsinline></video>
+          <video id="localPreviewVideo" autoplay playsinline muted class="hidden"></video>
+
+          <div id="pipControls" class="hidden">
+            <button id="pipSwap" type="button" title="Alternar vídeo principal"><span></span></button>
+            <button id="pipToggle" type="button"></button>
+          </div>
+          <div id="videoPlaceholder" class="video-placeholder">
+            <h3>Pronto para assistir ou transmitir</h3>
+            <p>Adicione seus amigos pelo código curto <strong>#XXXX</strong>. Quando alguém iniciar uma transmissão autorizada para você, clique em <strong>Ver</strong> — já começa em Full HD nativo, sem links e com seu microfone fechado.</p>
+          </div>
+
+          <div id="videoOverlayTop" class="video-overlay-top hidden">
+            <span id="overlayLiveBadge" class="live-badge">AO VIVO</span>
+            <span class="live-badge" style="background:rgba(16,185,129,0.16); color:#6ee7b7; border-color:rgba(16,185,129,0.35);">
+              🔇 Seu microfone bloqueado (somente espectador)
+            </span>
+          </div>
+
+          <div id="videoOverlayBottom" class="video-overlay-bottom hidden">
+            <div class="player-controls-group">
+              <button id="btnMuteRemote" class="icon-btn" title="Silenciar transmissão">🔊</button>
+              <input id="remoteVolumeSlider" class="volume-slider" type="range" min="0" max="1" step="0.02" value="0.9" />
+              <span id="overlayAudioHint" style="font-size:12px; color:var(--text-secondary);">Áudio remoto</span>
+            </div>
+            <div class="player-controls-group">
+              <button id="btnHotSwapNow" class="btn btn-ghost btn-sm" title="Renova a conexão WebRTC em paralelo sem tela preta (Make-Before-Break)">⚡ Atualizar Sem Corte</button>
+              <button id="btnPopoutCurrent" class="btn btn-ghost btn-sm" title="Destacar em janela flutuante sem bordas">🗗 Destacar</button>
+              <button id="btnFullscreen" class="btn btn-ghost btn-sm" title="Tela cheia">⛶ Tela Cheia</button>
+              <button id="btnStopWatching" class="btn btn-danger btn-sm">Sair</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conteúdo do Modo 2 (Studio Pro — Grade de Cartões) -->
+      <div class="studio-grid-wrap">
+        <div id="studioFriendsGrid" class="studio-grid"></div>
+      </div>
+
+      <!-- Dock Inferior Flutuante do Modo 2 (Studio Pro) -->
+      <div class="studio-dock">
+        <span id="dockSelfLabel" style="font-size:12px; color:var(--text-secondary);"></span>
+        <button id="dockBtnBroadcast" class="btn btn-emerald btn-sm">Iniciar Transmissão</button>
+        <button id="dockBtnMicLock" class="btn btn-ghost btn-sm">🔒 Mic Bloqueado</button>
+        <button id="dockBtnDiagnostics" class="btn btn-ghost btn-sm">📊 Diagnóstico</button>
+        <button id="dockBtnAddFriend" class="btn btn-ghost btn-sm">+ Amigo</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: ONBOARDING SEM LOGIN -->
+  <div id="onboardingModal" class="modal-backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Bem-vindo ao TelaZero</h3>
+      </div>
+      <div class="modal-body">
+        <p style="color:var(--text-secondary); font-size:13px;">
+          Sem e-mail, sem senha e sem conta na nuvem. Escolha apenas o seu nome nesta máquina para começar.
+        </p>
+        <div>
+          <div class="section-label">Seu apelido</div>
+          <input id="onboardingNameInput" class="search-input" type="text" placeholder="Ex: Rafael_PC" maxlength="24" />
+        </div>
+        <div>
+          <div class="section-label">Servidor de Presença (WebSocket)</div>
+          <input id="onboardingServerInput" class="search-input" type="text" value="wss://telazero-server.caslu-apps.workers.dev" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnSaveOnboarding" class="btn btn-primary">Entrar no TelaZero</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ADICIONAR AMIGO -->
+  <div id="addFriendModal" class="modal-backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Adicionar Amigo</h3>
+        <button class="win-btn" data-close-modal="addFriendModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-banner indigo">
+          Seu código atual é <strong id="modalOwnCode">#----</strong>.
+          <button id="btnCopyOwnCode" class="btn btn-ghost btn-sm" style="margin-left:8px;">Copiar</button>
+        </div>
+        <div>
+          <div class="section-label">Código do amigo</div>
+          <input id="addFriendCodeInput" class="search-input" type="text" placeholder="Ex: #RF84 ou RF84" maxlength="12" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close-modal="addFriendModal">Cancelar</button>
+        <button id="btnConfirmAddFriend" class="btn btn-primary">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: CONFIGURAR TRANSMISSÃO (ABAS TELAS vs APLICATIVOS + ÁUDIO SEM ECO + MODO PRIVADO) -->
+  <div id="broadcastModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3>Configurar Transmissão</h3>
+          <div style="font-size:12px; color:var(--text-secondary);">Escolha entre Telas (Monitores) ou Aplicativos, configure o áudio sem eco e defina quem pode ver.</div>
+        </div>
+        <button class="win-btn" data-close-modal="broadcastModal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="two-col-modal">
+          <!-- COLUNA ESQUERDA: ABAS DE FONTE + QUALIDADE + ÁUDIO -->
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span class="section-label" style="margin:0;">1. Origem do Vídeo</span>
+                <button id="btnRefreshSources" class="btn btn-ghost btn-sm" type="button">↻ Atualizar</button>
+              </div>
+
+              <!-- Abas separadas: Telas (Tela 1, Tela 2...) vs Aplicativos -->
+              <div class="source-tabs">
+                <button id="tabScreensBtn" class="source-tab-btn active" type="button">
+                  🖥️ Telas <span id="tabScreensCount" class="source-tab-count">0</span>
+                </button>
+                <button id="tabWindowsBtn" class="source-tab-btn" type="button">
+                  🪟 Aplicativos <span id="tabWindowsCount" class="source-tab-count">0</span>
+                </button>
+              </div>
+
+              <input id="windowSearchInput" class="search-input hidden" type="text" placeholder="Filtrar aplicativo aberto..." style="margin-bottom:8px;" />
+
+              <div id="screensGrid" class="sources-grid"></div>
+              <div id="windowsGrid" class="sources-grid hidden"></div>
+              <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">
+                💡 <strong>Dica para jogos (100–240 FPS):</strong> use <em>Tela Cheia sem Bordas (Borderless)</em> no jogo e selecione a aba <strong>Telas</strong> para máxima fluidez sem tela preta no Alt+Tab.
+              </div>
+            </div>
+
+            <div class="card-box">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <span class="section-label" style="margin:0;">Perfil de Transmissão (pode trocar ao vivo)</span>
+                </div>
+                <div class="profile-pills" id="streamProfilePills">
+                  <button type="button" class="profile-pill active" data-profile="gaming">🎮 Jogo (Fluidez)</button>
+                  <button type="button" class="profile-pill" data-profile="hybrid">⚖️ Híbrido</button>
+                  <button type="button" class="profile-pill" data-profile="text">📄 Texto / PC</button>
+                </div>
+                <div id="streamProfileDesc" style="font-size:11px; color:var(--text-secondary); margin-top:5px;">
+                  Prioriza 60 FPS constantes em jogos e vídeos sem quedas de cadência.
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; border-top:1px solid var(--border); padding-top:8px;">
+                <div>
+                  <div class="section-label" style="margin-bottom:5px;">Resolução</div>
+                  <select id="resolutionSelect" class="select-input">
+                    <option value="720p">720p HD (1280×720)</option>
+                    <option value="1080p" selected>1080p Full HD (1920×1080)</option>
+                    <option value="1440p">1440p QHD (2560×1440)</option>
+                    <option value="2160p">4K UHD (3840×2160)</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="section-label" style="margin-bottom:5px;">Codec de Vídeo</div>
+                  <select id="codecSelect" title="H.264 usa NVENC, AMF ou QSV quando disponível. O WebRTC negocia uma alternativa se necessário." class="select-input">
+                    <option value="h264" selected>H.264 (GPU)</option>
+                    <option value="vp9">VP9 (Nitidez texto)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <span class="section-label" style="margin:0;">Taxa de Quadros (FPS Alvo)</span>
+                  <span id="videoPresetBadge" style="font-size:11px; color:var(--emerald); font-weight:600;">1080p • 60 FPS • 6.0–8.0 Mbps (VFR)</span>
+                </div>
+                <div class="fps-pills" id="fpsPills">
+                  <button type="button" class="fps-pill" data-fps="15">15 FPS</button>
+                  <button type="button" class="fps-pill" data-fps="30">30 FPS</button>
+                  <button type="button" class="fps-pill active" data-fps="60">60 FPS</button>
+                </div>
+              </div>
+
+              <div class="toggle-row" style="border-top:1px solid var(--border); padding-top:8px;">
+                <div>
+                  <div style="font-weight:600; font-size:13px;">🎯 Cravar FPS via WebCodecs (CFR opcional)</div>
+                  <div class="toggle-desc">Desligado por padrão (GPU Zero-Copy direto do WGC). Ative apenas se quiser forçar clonagem de quadros</div>
+                </div>
+                <label class="switch">
+                  <input id="toggleCfrLock" type="checkbox" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="card-box">
+              <div class="toggle-row">
+                <div>
+                  <div style="font-weight:600;">Áudio do Sistema</div>
+                  <div class="toggle-desc">Transmitir som evitando eco de apps de call</div>
+                </div>
+                <label class="switch">
+                  <input id="toggleSystemAudio" type="checkbox" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div id="audioModeOptions" style="display:flex; flex-direction:column; gap:8px;">
+                <select id="audioModeSelect" class="select-input">
+                  <option value="wasapi-exclude">Excluir app de call (Discord / Teams / Zoom) — WASAPI Win10/11</option>
+                  <option value="wasapi-include">Capturar áudio APENAS de um app/jogo — WASAPI Win10/11</option>
+                  <option value="virtual-device">Usar Cabo Virtual (VB-Cable / VoiceMeeter)</option>
+                  <option value="system-loopback" selected>Áudio Geral do Sistema (Loopback Padrão)</option>
+                </select>
+
+                <div id="wasapiAppRow" class="hidden" style="display:flex; flex-direction:column; gap:6px;">
+                  <div style="display:flex; gap:6px;">
+                    <select id="wasapiProcessSelect" class="select-input"></select>
+                    <button id="btnRefreshProcesses" class="btn btn-ghost btn-sm" type="button" title="Atualizar lista de apps">↻</button>
+                  </div>
+                  <div id="wasapiHelperNotice" class="info-banner amber hidden"></div>
+                </div>
+
+                <div id="virtualDeviceRow" class="hidden">
+                  <select id="virtualAudioDeviceSelect" class="select-input"></select>
+                </div>
+              </div>
+
+              <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+                <div class="toggle-row">
+                  <div>
+                    <div style="font-weight:600;">Microfone na Transmissão</div>
+                    <div class="toggle-desc">Desative se já estiver falando no Discord</div>
+                  </div>
+                  <label class="switch">
+                    <input id="toggleMicEnabled" type="checkbox" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="toggle-row">
+                  <div>
+                    <div style="font-weight:600; color:#fca5a5;">🔒 Bloquear Microfone (Trava Física)</div>
+                    <div class="toggle-desc">Impede ativação acidental e fecha o dispositivo</div>
+                  </div>
+                  <label class="switch">
+                    <input id="toggleMicLocked" type="checkbox" checked />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="vu-meter"><div id="modalMicVu" class="vu-fill"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COLUNA DIREITA: VISIBILIDADE E MODO PRIVADO -->
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div>
+              <div class="section-label">2. Quem pode assistir</div>
+              <div class="mode-cards">
+                <button id="modeBtnPublic" class="mode-card active-public" type="button">
+                  <div style="font-weight:700; margin-bottom:4px;">👥 Todos os Amigos</div>
+                  <div style="font-size:11.5px; color:var(--text-secondary);">Qualquer amigo conectado verá que você está ao vivo.</div>
+                </button>
+                <button id="modeBtnPrivate" class="mode-card" type="button">
+                  <div style="font-weight:700; margin-bottom:4px;">🔒 Modo Privado</div>
+                  <div style="font-size:11.5px; color:var(--text-secondary);">Apenas os amigos marcados verão sua transmissão.</div>
+                </button>
+              </div>
+            </div>
+
+            <div id="privateChecklistSection" class="card-box hidden">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="section-label" style="margin:0;">Selecionar amigos (<span id="selectedPrivateCount">0</span>)</span>
+                <div style="display:flex; gap:6px;">
+                  <button id="btnSelectAllPrivate" class="btn btn-ghost btn-sm" type="button">Todos</button>
+                  <button id="btnClearAllPrivate" class="btn btn-ghost btn-sm" type="button">Limpar</button>
+                </div>
+              </div>
+              <div id="privateFriendsChecklist" class="checklist"></div>
+              <div id="privateWarningBanner" class="info-banner amber">
+                🔒 <strong>Modo Privado:</strong> apenas os amigos marcados verão você ao vivo. Todos os outros continuarão vendo você como <strong>Online</strong> normal, sem qualquer aviso de transmissão.
+              </div>
+            </div>
+
+            <div id="publicInfoBanner" class="info-banner indigo">
+              👥 Todos os seus amigos conectados verão o botão <strong>Ver</strong> imediatamente, sem precisar enviar link.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close-modal="broadcastModal">Cancelar</button>
+        <button id="btnStartBroadcastConfirm" class="btn btn-emerald">Iniciar Transmissão</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: ALTERAR PERMISSÕES PRIVADAS AO VIVO -->
+  <div id="editPrivacyModal" class="modal-backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Permissões ao Vivo</h3>
+        <button class="win-btn" data-close-modal="editPrivacyModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="mode-cards">
+          <button id="liveModePublicBtn" class="mode-card" type="button"><strong>👥 Todos</strong></button>
+          <button id="liveModePrivateBtn" class="mode-card" type="button"><strong>🔒 Privado</strong></button>
+        </div>
+        <div id="livePrivacyChecklistWrap">
+          <div class="section-label">Amigos autorizados</div>
+          <div id="livePrivacyChecklist" class="checklist"></div>
+        </div>
+        <div class="info-banner amber">
+          Desmarcar um amigo revoga o vídeo dele instantaneamente sem derrubar a transmissão para os demais.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close-modal="editPrivacyModal">Fechar</button>
+        <button id="btnApplyLivePrivacy" class="btn btn-amber">Aplicar Agora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: CONFIGURAÇÕES (PERFIL + SERVIDOR + AUTO-RECUPERAÇÃO HOT-SWAP) -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Configurações</h3>
+        <button class="win-btn" data-close-modal="settingsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <div class="section-label">Seu apelido local</div>
+          <input id="settingsNameInput" class="search-input" type="text" maxlength="24" />
+        </div>
+        <div>
+          <div class="section-label">URL do Servidor de Presença (WebSocket)</div>
+          <input id="settingsServerInput" class="search-input" type="text" placeholder="wss://telazero-server.caslu-apps.workers.dev" />
+        </div>
+        <div class="card-box">
+          <div class="section-label" style="margin:0;">Modo Host — Usar este PC como Servidor</div>
+          <div id="hostServerStatusText" style="font-size:12px; color:var(--text-secondary);">
+            Servidor embutido parado. Ative para hospedar seus amigos direto deste PC (o vídeo continua P2P).
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input id="hostServerPortInput" class="search-input" type="number" min="1024" max="65535" value="8787" style="width:96px;" title="Porta TCP do servidor local" />
+            <button id="btnToggleHostServer" type="button" class="btn btn-primary" style="flex:1;">Iniciar Servidor neste PC</button>
+          </div>
+          <div id="hostServerShareBox" class="hidden" style="display:flex; flex-direction:column; gap:6px; margin-top:4px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:11.5px; color:var(--text-secondary);">
+              <strong>Mesma rede (LAN):</strong>
+              <span id="hostLanUrlText" style="color:var(--text-primary); font-family:monospace;">ws://127.0.0.1:8787</span>
+              <button id="btnCopyHostLan" type="button" class="btn btn-ghost" style="padding:2px 8px; font-size:11px; margin-left:6px;">Copiar</button>
+            </div>
+            <div style="font-size:11.5px; color:var(--text-secondary);">
+              <strong>Amigos em outra cidade (túnel grátis sem mexer no roteador):</strong><br/>
+              <code id="hostTunnelCmdText" style="font-size:11px; user-select:all;">cloudflared tunnel --url http://localhost:8787</code>
+              <button id="btnCopyHostTunnel" type="button" class="btn btn-ghost" style="padding:2px 8px; font-size:11px; margin-left:6px;">Copiar comando</button>
+            </div>
+          </div>
+        </div>
+        <div class="card-box">
+          <div class="toggle-row">
+            <div>
+              <label for="minimizeToTray">Minimizar para a bandeja do sistema (segundo plano)</label>
+              <div id="trayInfo" class="toggle-desc">Ao minimizar ou clicar no X, o TelaZero continua ativo perto do relógio. Para encerrar, clique com o botão direito no ícone e escolha Sair do TelaZero.</div>
+            </div>
+            <label class="switch">
+              <input id="minimizeToTray" type="checkbox" aria-describedby="trayInfo" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="section-label" style="margin:0;">Estabilidade &amp; Anti-Queda de FPS</div>
+          <div class="toggle-row">
+            <div>
+              <div style="font-weight:600; font-size:13px;">Auto-Recuperação Sem Corte</div>
+              <div class="toggle-desc">Faz Hot-Swap paralelo automático se o FPS cair ou o buffer travar</div>
+            </div>
+            <label class="switch">
+              <input id="settingsAutoRecovery" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div>
+            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:5px;">Renovação preventiva sem tela preta (Make-Before-Break)</div>
+            <select id="settingsPreventiveRefresh" class="select-input">
+              <option value="0">Desligado (apenas quando detectar queda)</option>
+              <option value="15">Preventivo a cada 15 minutos</option>
+              <option value="30">Preventivo a cada 30 minutos</option>
+              <option value="60">Preventivo a cada 60 minutos</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-box">
+          <div class="section-label" style="margin:0;">Motor de Captura Windows (Electron 45 / Win11)</div>
+          <select id="settingsCaptureEngine" class="select-input">
+            <option value="wgc-v45">WGC Nativo + GPU Zero-Copy (Padrão Win11 24H2/26H2 — 60 FPS)</option>
+            <option value="compat">Modo Compatibilidade Chromium 156 (padrão limpo, sem flags extras)</option>
+            <option value="dxgi-legacy">DXGI Legado (apenas fallback se o WGC falhar)</option>
+          </select>
+          <div id="settingsCaptureEngineHint" style="font-size:11.5px; color:var(--text-secondary);">
+            Alterar o motor de captura aplica novas flags do Chromium e requer reiniciar o aplicativo.
+          </div>
+        </div>
+        <div class="card-box">
+          <div class="section-label" style="margin:0;">Backup da Conta (Sem Login)</div>
+          <div style="font-size:12px; color:var(--text-secondary);">
+            Salve seu código de amigo e sua lista para restaurar caso formate ou troque de PC.
+          </div>
+          <div style="display:flex; gap:8px; margin-top:4px;">
+            <button id="btnExportProfile" type="button" class="btn btn-ghost" style="flex:1;">💾 Exportar Perfil</button>
+            <button id="btnImportProfile" type="button" class="btn btn-ghost" style="flex:1;">📂 Importar Perfil</button>
+          </div>
+        </div>
+        <div class="card-box">
+          <div class="section-label" style="margin:0;">Status do Helper WASAPI (Sem Eco Discord)</div>
+          <div id="settingsWasapiStatus" style="font-size:12px; color:var(--text-secondary);">Verificando...</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close-modal="settingsModal">Cancelar</button>
+        <button id="btnSaveSettings" class="btn btn-primary">Salvar e Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: DIAGNÓSTICO E RELATÓRIO DE ERROS/PERFORMANCE -->
+  <div id="diagnosticsModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3>📊 Diagnóstico e Relatório de Performance</h3>
+          <div style="font-size:12px; color:var(--text-secondary);">Monitoramento em tempo real de FPS, resolução, gargalos (CPU/Banda), Hot-Swaps e erros gravados em disco.</div>
+        </div>
+        <button class="win-btn" data-close-modal="diagnosticsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="card-box">
+          <div class="toggle-row">
+            <strong id="telemetryStatus" aria-live="polite">Relatórios automáticos</strong>
+            <label class="switch">
+              <input id="autoTelemetryEnabled" type="checkbox" aria-label="Enviar relatórios automáticos" aria-describedby="telemetryInfo" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div id="telemetryInfo" class="toggle-desc">Nos relatórios automáticos, o TelaZero envia função na sessão, resolução, código aleatório da sessão, FPS, bitrate, RTT, estados WebRTC/ICE, status WASAPI e erros de JavaScript ao servidor configurado a cada 10 minutos e ao sair, somente quando houver novidades. O rascunho fica salvo neste computador, inclusive em segundo plano. Nunca envia vídeo, áudio, capturas de tela, títulos de janelas, nomes de fontes ou caminhos locais. Se o envio falhar, tenta novamente na próxima abertura. Desativar agora apaga o relatório pendente.</div>
+        </div>
+        <div id="diagKpiGrid" class="diag-kpi-grid">
+          <div class="diag-kpi"><div class="diag-kpi-label">Resolução / FPS</div><div id="diagResFps" class="diag-kpi-value">--</div></div>
+          <div class="diag-kpi"><div class="diag-kpi-label">Bitrate / Codec</div><div id="diagBitrateCodec" class="diag-kpi-value">--</div></div>
+          <div class="diag-kpi"><div class="diag-kpi-label">RTT / Jitter Buf</div><div id="diagRttJb" class="diag-kpi-value">--</div></div>
+          <div class="diag-kpi"><div class="diag-kpi-label">ICE / Gargalo / Swaps</div><div id="diagLimitHotSwap" class="diag-kpi-value">--</div></div>
+        </div>
+
+        <div id="diagCountersLine" class="info-banner indigo">Aguardando métricas de transmissão...</div>
+
+        <div>
+          <div class="section-label">Eventos e Alertas Recentes</div>
+          <div id="diagLogBox" class="diag-log-box">
+            <div class="diag-log-row info">Nenhum evento registrado ainda.</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button id="btnOpenLogsFolder" class="btn btn-ghost btn-sm" type="button">📂 Abrir Pasta de Logs</button>
+        <div style="display:flex; gap:8px;">
+          <button id="btnCopyDiagSummary" class="btn btn-ghost" type="button">📋 Copiar Resumo</button>
+          <button id="btnExportDiagJson" class="btn btn-primary" type="button">💾 Exportar Relatório (.json)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <dialog id="telemetryNotice" aria-labelledby="noticeTitle" aria-describedby="noticeSummary noticePrivacy noticeControl">
+    <h2 id="noticeTitle">Relatórios automáticos de diagnóstico</h2>
+    <p id="noticeSummary">Para ajudar a identificar e corrigir falhas, o TelaZero envia relatórios técnicos com a função na sessão, a resolução, um código aleatório da sessão, a taxa de quadros (FPS), a latência, o estado da conexão, o status do áudio WASAPI e erros do aplicativo.</p>
+    <p id="noticePrivacy">Esses relatórios nunca incluem vídeo, áudio, capturas de tela, senhas ou títulos de janelas.</p>
+    <p id="noticeControl">O envio é opcional. Você pode mudar sua escolha a qualquer momento no painel <strong>Diagnóstico</strong>.</p>
+    <p id="noticePrevious" hidden>O envio estava desativado no seu perfil. Para continuar assim, escolha “Desativar envio automático”.</p>
+    <p id="noticeError" role="alert" hidden></p>
+    <div class="notice-actions">
+      <button type="button" id="noticeEnable" class="btn btn-primary">Entendi, manter ativado</button>
+      <button type="button" id="noticeDisable" class="btn">Desativar envio automático</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

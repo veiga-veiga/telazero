@@ -1,0 +1,11 @@
+﻿Boas-vindas ao TelaZero!
+
+O TelaZero permite compartilhar sua tela e seu áudio com amigos.
+
+Relatórios automáticos de diagnóstico
+
+Para ajudar a identificar e corrigir falhas, o TelaZero pode enviar relatórios técnicos com FPS, latência, estado da conexão, status do áudio WASAPI e erros do aplicativo.
+
+Esses relatórios nunca coletam nem enviam vídeo, áudio, capturas de tela, senhas ou títulos de janelas.
+
+O envio é opcional. Você pode desativá-lo na primeira abertura ou a qualquer momento no painel Diagnóstico, nas configurações do aplicativo. Continuar a instalação não confirma sua escolha.

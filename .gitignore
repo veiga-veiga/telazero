@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+coverage/
+*.tmp
+pending-report.json
+.DS_Store
+Thumbs.db
