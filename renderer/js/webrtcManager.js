@@ -71,6 +71,13 @@ export class WebRTCManager extends EventTarget {
     this.retireTimer = null;
     this.watchGeneration = 0;
     this.lastHotSwapCompletedTs = 0;
+    this._iceFailedRetryCount = 0;
+    this._iceFailedRetryTimer = null;
+    this._iceFailedTimeoutTimer = null;
+    this.hotSwapFrameTimeoutMs = 12000;
+    this.iceFailedTimeoutMs = 15000;
+    this.iceFailedMaxRetries = 2;
+    this.iceFailedBackoffMs = [2000, 4000];
     /** @type {Map<string, { pc: RTCPeerConnection, stream: MediaStream }>} slot -> entry */
     this.inboundSlots = new Map();
 
@@ -436,7 +443,7 @@ export class WebRTCManager extends EventTarget {
 
     const profileSpec = resolveStreamProfile(this.activeStreamProfile);
     const preset = resolveQualityPreset(this.activeQuality, null, profileSpec.id);
-    const pc = new RTCPeerConnection({ iceServers: DEFAULT_ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: DEFAULT_ICE_SERVERS, iceCandidatePoolSize: 4 });
     this.outboundPeers.set(viewerKey, pc);
 
     // Canal P2P leve para telemetria de FPS/encoder sem gastar mensagens do servidor Cloudflare
@@ -746,8 +753,93 @@ export class WebRTCManager extends EventTarget {
     }, timeoutMs);
   }
 
+  _clearIceFailedTimers() {
+    if (this._iceFailedRetryTimer) {
+      clearTimeout(this._iceFailedRetryTimer);
+      this._iceFailedRetryTimer = null;
+    }
+    if (this._iceFailedTimeoutTimer) {
+      clearTimeout(this._iceFailedTimeoutTimer);
+      this._iceFailedTimeoutTimer = null;
+    }
+  }
+
+  _startCleanIceReconnect(reason = 'ICE_FAILED') {
+    if (!this.watchingBroadcasterId || !this.watchingStreamId) return false;
+    this._clearIceFailedTimers();
+    this._clearWatchStartTimer();
+    clearTimeout(this.hotSwapTimeout);
+    this.hotSwapInProgress = false;
+    this.standbySlot = null;
+
+    const activeSlot = this.activeSlot;
+    const broadcasterId = this.watchingBroadcasterId;
+    const streamId = this.watchingStreamId;
+    const generation = this.watchGeneration;
+
+    // Fecha e descarta imediatamente a RTCPeerConnection morta e sua fila ICE
+    this.pendingInboundIce.delete(activeSlot);
+    this._closeInboundSlot(activeSlot, true);
+
+    if (this._iceFailedRetryCount >= this.iceFailedMaxRetries) {
+      this.diagnostics?.recordEvent('error', 'ICE_FAILED_EXHAUSTED', {
+        broadcasterId,
+        streamId,
+        reason,
+        retries: this._iceFailedRetryCount
+      });
+      this.stopWatching(false);
+      this._emit('watch-ended', {
+        broadcasterId,
+        reason: 'ICE_FAILED',
+        message: 'Conexão perdida após tentativas de reconexão. Tente assistir novamente.'
+      });
+      return false;
+    }
+
+    const attempt = this._iceFailedRetryCount + 1;
+    const backoff = this.iceFailedBackoffMs[this._iceFailedRetryCount] ?? 4000;
+    this._iceFailedRetryCount = attempt;
+
+    this.diagnostics?.recordEvent('warn', 'ICE_FAILED_CLEAN_RECONNECT', {
+      broadcasterId,
+      streamId,
+      reason,
+      attempt,
+      backoffMs: backoff
+    });
+    this._emit('hotswap-status', { state: 'reconnecting', reason, attempt });
+
+    this._iceFailedRetryTimer = setTimeout(() => {
+      this._iceFailedRetryTimer = null;
+      if (this.watchGeneration !== generation || this.watchingBroadcasterId !== broadcasterId) return;
+
+      this.signaling.send({
+        type: 'watch_request',
+        broadcasterId,
+        streamId,
+        slot: this.activeSlot
+      });
+
+      this._iceFailedTimeoutTimer = setTimeout(() => {
+        this._iceFailedTimeoutTimer = null;
+        if (this.watchGeneration !== generation || this.watchingBroadcasterId !== broadcasterId) return;
+        const entry = this.inboundSlots.get(this.activeSlot);
+        if (!entry || !entry.pc || entry.pc.connectionState !== 'connected') {
+          this._startCleanIceReconnect('ICE_RECONNECT_TIMEOUT');
+        }
+      }, this.iceFailedTimeoutMs);
+    }, backoff);
+
+    return true;
+  }
+
   triggerSeamlessHotSwap(reason = 'MANUAL') {
     if (!this.watchingBroadcasterId || !this.watchingStreamId) return false;
+    const activePc = this.inboundSlots.get(this.activeSlot)?.pc;
+    if (reason === 'ICE_FAILED' || activePc?.connectionState === 'failed' || activePc?.iceConnectionState === 'failed') {
+      return this._startCleanIceReconnect(reason);
+    }
     if (this.hotSwapInProgress) return false;
 
     const nextSlot = this.activeSlot === 'a' ? 'b' : 'a';
@@ -775,7 +867,7 @@ export class WebRTCManager extends EventTarget {
       if (this.hotSwapInProgress) {
         this._abortHotSwap('HOTSWAP_TIMEOUT');
       }
-    }, 12000);
+    }, this.hotSwapFrameTimeoutMs);
 
     return true;
   }
@@ -837,9 +929,13 @@ export class WebRTCManager extends EventTarget {
   }
 
   async _handleIncomingOffer(broadcasterId, streamId, sdp, slot) {
+    // Se já existir uma PC nesse slot, limpa imediatamente a fila ICE antiga para não aplicar candidatos da sessão anterior
+    if (this.inboundSlots.has(slot)) {
+      this.pendingInboundIce.delete(slot);
+    }
     this._closeInboundSlot(slot, false);
 
-    const pc = new RTCPeerConnection({ iceServers: DEFAULT_ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: DEFAULT_ICE_SERVERS, iceCandidatePoolSize: 4 });
     const stream = new MediaStream();
     const generation = this.watchGeneration;
     const current = () => generation === this.watchGeneration && this.inboundSlots.get(slot)?.pc === pc;
@@ -885,7 +981,7 @@ export class WebRTCManager extends EventTarget {
       if (this.hotSwapInProgress && slot === this.standbySlot) {
         if (event.track.kind === 'video' && !promoted) {
           promoted = true;
-          this._waitForReadyVideoFrame(targetStream, pc, 6000, probeController.signal).then(() => {
+          this._waitForReadyVideoFrame(targetStream, pc, this.hotSwapFrameTimeoutMs, probeController.signal).then(() => {
             if (!current()) return;
             if (this.hotSwapInProgress && this.standbySlot === slot) {
               this._completeHotSwap(slot, targetStream);
@@ -930,6 +1026,8 @@ export class WebRTCManager extends EventTarget {
       if (!current()) return;
       if (pc.connectionState === 'failed' && pc.iceConnectionState !== 'failed') this.diagnostics?.recordEvent('error', 'ICE_FAILED');
       if (pc.connectionState === 'connected') {
+        this._clearIceFailedTimers();
+        this._iceFailedRetryCount = 0;
         const timer = this._disconnectGraceTimers.get(slot);
         if (timer) {
           clearTimeout(timer);
@@ -946,8 +1044,8 @@ export class WebRTCManager extends EventTarget {
           clearTimeout(timer);
           this._disconnectGraceTimers.delete(slot);
         }
-        if (this.autoRecoveryEnabled && !this.hotSwapInProgress) {
-          this.triggerSeamlessHotSwap('ICE_FAILED');
+        if (this.autoRecoveryEnabled) {
+          this._startCleanIceReconnect('ICE_FAILED');
         }
       } else if (pc.connectionState === 'disconnected') {
         if (this._disconnectGraceTimers.has(slot)) return;
@@ -1033,7 +1131,7 @@ export class WebRTCManager extends EventTarget {
     }
   }
 
-  _waitForReadyVideoFrame(stream, pc = null, timeoutMs = 6000, signal) {
+  _waitForReadyVideoFrame(stream, pc = null, timeoutMs = 12000, signal) {
     return new Promise((resolve, reject) => {
       if (pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) {
         this.diagnostics?.recordEvent('warn', 'HOTSWAP_ABORTED_NO_FRAME', { reason: `pc_${pc.connectionState}` });
@@ -1134,7 +1232,9 @@ export class WebRTCManager extends EventTarget {
   stopWatching(notifyServer = true) {
     this.watchGeneration++;
     this._clearWatchStartTimer();
+    this._clearIceFailedTimers();
     this._watchRetryCount = 0;
+    this._iceFailedRetryCount = 0;
     clearTimeout(this.retireTimer);
     this.retireTimer = null;
     if (this.watchingBroadcasterId) this.diagnostics?.recordEvent('info', 'WATCH_ENDED');

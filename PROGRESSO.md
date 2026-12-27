@@ -213,3 +213,16 @@ Artefatos em dist/ — bytes e SHA-256
 - **Versão dinâmica:** removidas strings fixas `1.3.0` em `renderer/index.html` e `renderer/js/diagnostics.js`; valores populados via `getAppMeta().appVersion`.
 - **Auto-update periódico:** adicionados `startPeriodicChecks(30 * 60 * 1000)` e `stopPeriodicChecks()` em `electron/updater.js` (iniciado em `electron/main.js`) sem interromper nem sobrepor transmissões/visualizações ativas (`autoDownload = false`).
 - **Bump e testes:** `package.json` e `package-lock.json` atualizados para `1.3.2`; adicionada suíte `tests/v132.test.mjs` e atualizadas asserções em `tests/captureFlags.test.js`, `tests/sdpUtils.test.mjs` e `tests/stage19.test.mjs`.
+
+
+## Etapa 22 — Recuperacao limpa de ICE_FAILED, timeout Hot-Swap 12s e limpeza ICE (TelaZero v1.3.3) — 27/12/2026
+
+- **`renderer/js/webrtcManager.js`**:
+  - Timeout de primeiro frame do Hot-Swap Make-Before-Break aumentado de `6000ms` para `12000ms` (`hotSwapFrameTimeoutMs = 12000`).
+  - Adicionado `_startCleanIceReconnect` e `_clearIceFailedTimers`: em `ICE_FAILED` ou `connectionState === 'failed'`, fecha e descarta imediatamente a `RTCPeerConnection` morta e sua fila `pendingInboundIce`, sem Make-Before-Break paralelo. Faz reconexao limpa (`watch_request`) com timeout de `15000ms` e ate 2 retentativas automaticas (backoff de `2000ms` e `4000ms`). Se esgotar, encerra o estado de assistindo de forma limpa (`watch-ended` com `reason: 'ICE_FAILED'`) e exibe aviso ao usuario.
+  - Em `_handleIncomingOffer`, ao substituir uma `RTCPeerConnection` ja existente no mesmo `slot`, esvazia `pendingInboundIce.delete(slot)` antes de recriar a PC (preservando candidatos recebidos antes da primeira offer).
+  - Adicionado `iceCandidatePoolSize: 4` em todas as chamadas `new RTCPeerConnection` com STUN Google + Cloudflare.
+- **`package.json` e `package-lock.json`**: versao atualizada para `1.3.3`.
+- **`tests/v133.test.mjs`**: novos testes cobrindo timeout >= 12000ms, `iceCandidatePoolSize: 4`, recuperacao limpa em `ICE_FAILED` ate esgotar retentativas e descarte de `pendingIceCandidates` antigos ao recriar conexao.
+- **Testes**: `node --test --test-concurrency=1 tests/v133.test.mjs tests/v132.test.mjs tests/webrtcIceAndHotSwap.test.mjs` — 13/13 passando.
+- **Build Windows x64**: `npm.cmd run dist:win` concluido com sucesso; pasta pronta em `dist/release-1.3.3/` (`TelaZero-Setup-1.3.3.exe`, `TelaZero-Setup-1.3.3.exe.blockmap`, `TelaZero-1.3.3.exe`, `latest.yml`).
